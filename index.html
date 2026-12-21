@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>CircleTrip.com</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+
+        body { 
+            background-color: #2b2d35;
+            background-image: radial-gradient(circle, #2b2d35 0%, #191a1e 100%);
+            min-height: 100vh;
+            margin: 0;
+            color: #fff;
+            font-family: 'VT323', monospace; 
+            text-align: center;
+            overflow-x: hidden;
+        }
+
+        .container {
+            margin-top: 40px;
+            display: inline-block;
+            padding: 20px;
+        }
+
+        .decoration { 
+            color: #75baff; 
+            font-weight: bold;
+            letter-spacing: 2px;
+        }
+
+        .win { 
+            background-color: #238636; 
+            color: white;
+        }
+
+        .loss { 
+            background-color: #da3633; 
+            color: white;
+        }
+
+        input { 
+            padding: 10px; 
+            margin: 10px; 
+            border-radius: 5px; 
+            border: none;
+            font-family: inherit;
+            font-size: 18px;
+        }
+
+        button { 
+            padding: 10px 20px; 
+            background-color: #a78bfa; 
+            border: none; 
+            border-radius: 5px; 
+            cursor: pointer; 
+            font-weight: bold;
+            font-family: inherit;
+            font-size: 20px;
+        }
+
+        .number-display {
+            width: 500px;
+            height: 250px;
+            margin: 50px auto;
+            border: 3px solid #58a6ff;
+            border-radius: 10px;
+            background-color: #0d1117;
+            box-shadow: 0 0 15px rgba(88, 166, 255, 0.3);
+            line-height: 60px;
+            font-size: 100px;
+            font-weight: bold;
+            color: #ee82ee;
+            text-shadow: 0 0 10px #a78bfa;
+
+            display: flex;
+            justify-content: center; /* Center horizontally */
+            align-items: center; /* Center vertically */
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="decoration">┌───────────────┐</div>
+        <h1>C I R C L E  T R I P</h1>
+        <div class="decoration">└──────────┘</div>
+
+        <!-- Displays score multiplier from app.py -->
+        <div class="number-display" id="digitDisplay">1.00x</div>
+
+        <div>
+            <input type="number" id="target" step="0.01" placeholder="Target Multiplier">
+            <input type="number" id="bet" placeholder="Bet Amount ($5 min)">
+            <br>
+            <button id="betBtn" onclick="playGame()">BET</button>
+        </div>
+
+        <div id="result" class="result-box"></div>
+    </div>
+
+    <script>
+        async function playGame() {
+            const target = document.getElementById('target').value;
+            const bet = document.getElementById('bet').value;
+            const resultDiv = document.getElementById('result');
+            const betBtn = document.getElementById('betBtn');
+            const display = document.getElementById('digitDisplay');
+
+            if (!target || !bet) {
+                alert("Please enter both target and bet amounts.");
+                return;
+            }
+
+            betBtn.disabled = true;
+            resultDiv.style.display = 'none';
+
+            // Reset text color and glow for the new spin
+            display.style.color = '#ee82ee';
+            display.style.textShadow = '0 0 10px #a78bfa';
+
+            // 1. Rapid spinning animation with random "what if" score multipliers
+            let speed = 40; 
+            let counterInterval = setInterval(() => {
+                let randomScore = (Math.random() * 50 + 1).toFixed(2);
+                display.innerText = `${randomScore}x`;
+            }, speed);
+
+            try {
+                const response = await fetch('/play', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ target_multiplier: target, bet_amount: bet })
+                });
+
+                const data = await response.json();
+
+                if (data.error) {
+                    clearInterval(counterInterval);
+                    display.innerText = '1.00x';
+                    alert(data.error);
+                    betBtn.disabled = false;
+                    return;
+                }
+
+                // 2. Slow down animation before displaying actual score
+                setTimeout(() => {
+                    clearInterval(counterInterval);
+
+                    let slowdownCount = 0;
+                    let slowTimer = setInterval(() => {
+                        let randomScoreSlow = (Math.random() * 10 + 1).toFixed(2);
+                        display.innerText = `${randomScoreSlow}x`;
+                        slowdownCount++;
+                        
+                        if (slowdownCount > 4) {
+                            clearInterval(slowTimer);
+                            
+                            // 3. Display the exact score variable result returned by app.py
+                            const landedScore = parseFloat(data.casino_result).toFixed(2);
+                            display.innerText = `${landedScore}x`;
+
+                            resultDiv.style.display = 'block';
+
+                            // Set color based on win or loss
+                            if (data.win) {
+                                display.style.color = '#00ff29';
+                                display.style.textShadow = '0 0 15px #00ff29';
+                            } else {
+                                display.style.color = '#ff002f';
+                                display.style.textShadow = '0 0 15px #ff002f';
+                            }
+
+                            betBtn.disabled = false;
+                        }
+                    }, 120);
+                }, 800);
+
+            } catch (err) {
+                clearInterval(counterInterval);
+                display.innerText = '1.00x';
+                console.error(err);
+                alert("An error occurred trying to connect to the server.");
+                betBtn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
